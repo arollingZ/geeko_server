@@ -1,0 +1,33 @@
+[project]
+name = "geeko-server"
+version = "0.1.0"
+description = "Voice translation gateway for the geeko ESP32 device"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.27",
+    "websockets>=12",
+    "httpx>=0.27",
+    "numpy>=1.26",
+    "soxr>=0.5",
+    "pydantic>=2.6",
+    "pydantic-settings>=2.2",
+]
+
+[project.optional-dependencies]
+# Edge TTS 合成；MP3 解码还需要 ffmpeg 或 miniaudio
+edge = ["edge-tts>=6.1"]
+dev = ["pytest>=7"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["app", "app.audio", "app.gateway", "app.observability",
+            "app.pipeline", "app.providers", "app.providers.asr",
+            "app.providers.mt", "app.providers.tts"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
