@@ -1,0 +1,60 @@
+"""配置：从 .env 或环境变量读取，全部带默认值以便用 mock 模式直接启动。"""
+from __future__ import annotations
+
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore"
+    )
+
+    # ---------------- 服务 ----------------
+    host: str = "0.0.0.0"
+    port: int = 8000
+    log_level: str = "INFO"
+
+    # ---------------- 供应商选择 ----------------
+    # mock / siliconflow
+    asr_provider: str = "mock"
+    # mock / deepseek
+    mt_provider: str = "mock"
+    # mock / edge
+    tts_provider: str = "mock"
+
+    # ---------------- 语音识别：硅基流动 ----------------
+    siliconflow_api_key: str = ""
+    siliconflow_base: str = "https://api.siliconflow.cn/v1"
+    asr_model: str = "FunAudioLLM/SenseVoiceSmall"
+
+    # ---------------- 翻译：DeepSeek ----------------
+    deepseek_api_key: str = ""
+    deepseek_base: str = "https://api.deepseek.com"
+    # deepseek-chat / deepseek-reasoner 已于 2026-07-24 弃用，改用 v4 系列
+    mt_model: str = "deepseek-v4-flash"
+    mt_temperature: float = 0.3
+    mt_timeout_s: float = 15.0
+
+    # ---------------- 语音合成：Edge TTS ----------------
+    tts_voice: str = "zh-CN-XiaoxiaoNeural"
+    tts_voice_en: str = "en-US-AriaNeural"
+    tts_timeout_s: float = 15.0
+
+    # ---------------- 音频与限额 ----------------
+    # 单次录音上限（秒）。超过则返回 too_long，防止设备异常灌爆内存。
+    max_utterance_s: float = 30.0
+    # 允许的最短录音（秒），低于此值直接 asr_empty，省一次 API 调用
+    min_utterance_s: float = 0.3
+
+    # ---------------- 流水线 ----------------
+    # 是否把识别结果先回传（强烈建议开启，显著降低主观等待）
+    send_asr_first: bool = True
+    # TTS 是否流式转发（边合成边下发），需 provider 支持
+    tts_stream: bool = True
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
