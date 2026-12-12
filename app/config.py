@@ -17,12 +17,14 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
 
     # ---------------- 供应商选择 ----------------
+    # 默认走 DeepSeek 三合一（一把 Key 覆盖识别/翻译/合成）。
+    # 想用 mock 跑离线链路，在 .env 里显式写 *_PROVIDER=mock 即可。
     # mock / siliconflow / deepseek
-    asr_provider: str = "mock"
+    asr_provider: str = "deepseek"
     # mock / deepseek
-    mt_provider: str = "mock"
+    mt_provider: str = "deepseek"
     # mock / edge / deepseek
-    tts_provider: str = "mock"
+    tts_provider: str = "deepseek"
 
     # ---------------- 语音识别：硅基流动 ----------------
     siliconflow_api_key: str = ""
