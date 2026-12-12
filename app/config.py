@@ -17,11 +17,11 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
 
     # ---------------- 供应商选择 ----------------
-    # mock / siliconflow
+    # mock / siliconflow / deepseek
     asr_provider: str = "mock"
     # mock / deepseek
     mt_provider: str = "mock"
-    # mock / edge
+    # mock / edge / deepseek
     tts_provider: str = "mock"
 
     # ---------------- 语音识别：硅基流动 ----------------
@@ -32,10 +32,15 @@ class Settings(BaseSettings):
     # ---------------- 翻译：DeepSeek ----------------
     deepseek_api_key: str = ""
     deepseek_base: str = "https://api.deepseek.com"
-    # deepseek-chat / deepseek-reasoner 已于 2026-07-24 弃用，改用 v4 系列
-    mt_model: str = "deepseek-v4-flash"
+    # 官方现用模型名是 deepseek-flash；旧的 deepseek-v4-flash 已退役，
+    # 虽然仍被接受，但请求会被转到 V4.1-Flash 计费，不如直接写新名字。
+    mt_model: str = "deepseek-flash"
     mt_temperature: float = 0.3
     mt_timeout_s: float = 15.0
+
+    # ---------------- 语音合成：DeepSeek ----------------
+    # 只有 stella（女）/ tide（男）两个音色
+    deepseek_tts_voice: str = "stella"
 
     # ---------------- 语音合成：Edge TTS ----------------
     tts_voice: str = "zh-CN-XiaoxiaoNeural"

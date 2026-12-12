@@ -17,6 +17,10 @@ def build_asr(s: Settings) -> AsrProvider:
     if name == "siliconflow":
         from .asr.siliconflow import SiliconFlowAsr
         return SiliconFlowAsr(s.siliconflow_api_key, s.siliconflow_base, s.asr_model)
+    if name == "deepseek":
+        # 与翻译共用一把 Key，省一次注册和一份配额管理
+        from .asr.deepseek import DeepSeekAsr
+        return DeepSeekAsr(s.deepseek_api_key, s.deepseek_base, s.mt_timeout_s)
     if name == "mock":
         from .asr.mock import MockAsr
         return MockAsr()
@@ -42,6 +46,11 @@ def build_tts(s: Settings) -> TtsProvider:
     if name == "edge":
         from .tts.edge import EdgeTts
         return EdgeTts(s.tts_voice, s.tts_voice_en, s.tts_timeout_s)
+    if name == "deepseek":
+        # 输出即 24k 单声道裸 PCM，不需要 mp3 解码器
+        from .tts.deepseek import DeepSeekTts
+        return DeepSeekTts(s.deepseek_api_key, s.deepseek_base,
+                           s.deepseek_tts_voice, s.tts_timeout_s)
     if name == "mock":
         from .tts.mock import MockTts
         return MockTts()
