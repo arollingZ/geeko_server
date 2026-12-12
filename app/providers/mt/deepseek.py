@@ -49,7 +49,7 @@ class DeepSeekMt:
     name = "deepseek"
 
     def __init__(self, api_key: str, base: str = "https://api.deepseek.com",
-                 model: str = "deepseek-v4-flash", temperature: float = 0.3,
+                 model: str = "deepseek-flash", temperature: float = 0.3,
                  timeout: float = 15.0):
         if not api_key:
             raise ProviderError("deepseek: missing api key")
@@ -84,6 +84,12 @@ class DeepSeekMt:
             "temperature": self._temperature,
             "max_tokens": 512,
             "stream": False,
+            # deepseek-flash 默认开启 thinking 模式，会把整段推理塞进
+            # reasoning_content、把 content 留空（实测过：翻译任务返回空文本）。
+            # 翻译是纯转换，不需要思考链，显式关掉：
+            #   1) 拿得到 content
+            #   2) 省掉几秒思考时间和对应 token 费用
+            "thinking": {"type": "disabled"},
         }
         headers = {
             "Authorization": f"Bearer {self._key}",
