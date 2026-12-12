@@ -149,11 +149,30 @@ def _clean(raw: str, original: str, dst: str) -> str:
         if parts:
             s = parts[0]
 
-    # 目标语言是英文却完全没有拉丁字母 → 明显不对
+    # 目标语言是英文却完全没有拉丁字母 → 多半不对。
+    #
+    # 但要注意例外：纯数字/纯符号的内容（"1, 2, 3, 4"、"2026"、"—"）本来
+    # 就没有可翻译的字母，模型原样返回是**正确**行为，不该判为失败。
+    # 实测过：说"1,2,3,4"时模型返回 "1, 2, 3, 4"，被这条规则清成空串，
+    # 上层误报 mt_fail。
     if dst == "en" and s and not re.search(r"[A-Za-z]", s):
+        if not _has_translatable(s):
+            return s.strip()      # 纯数字/符号：原样保留
         return ""
-    # 目标语言是中文却完全没有汉字 → 明显不对
+    # 目标语言是中文却完全没有汉字 → 同样要放过纯数字/符号
     if dst == "zh" and s and not re.search(r"[\u4e00-\u9fff]", s):
+        if not _has_translatable(s):
+            return s.strip()
         return ""
 
     return s.strip()
+
+
+def _has_translatable(s: str) -> bool:
+    """判断文本里有没有"应该被翻译"的成分。
+
+    只有数字、空白和标点（含中文标点）的内容不构成待翻译文本，
+    例如 "1, 2, 3, 4"、"2026-12-12"、"—"、"..."。
+    这类内容模型会原样返回，必须放行，否则会被误判成翻译失败。
+    """
+    return re.search(r"[^\d\s\W_]", s, re.UNICODE) is not None
