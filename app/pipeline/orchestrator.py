@@ -196,6 +196,14 @@ class Pipeline:
         tm.tts_total_s = time.perf_counter() - t0
         tm.audio_out_s = sent_bytes / 2 / self.sample_rate
 
+        # 一段音频都没发出去：说明文本不可朗读（纯标点、空白等），
+        # 供应商那边返回了空 PCM。这不算失败——译文是有效结果，只是没法读出来。
+        # 设备已经收到的 mt 帧足够上屏，这里补一个 tts_end(bytes=0) 收尾，
+        # 避免设备停在"等待音频"的状态。真出错的情况上面已经走 err 分支了。
+        if sent_bytes == 0 and first_chunk:
+            log.info("tts produced no audio (unreadable text %r), text-only reply",
+                     translated[:60])
+
         await send_json(
             TtsEndOut(id=utt_id, bytes=sent_bytes).model_dump_json()
         )

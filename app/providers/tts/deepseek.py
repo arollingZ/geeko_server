@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 
 import httpx
 
@@ -26,6 +27,21 @@ from ..base import ProviderError
 TARGET_RATE = 24000
 DEFAULT_VOICE = "stella"
 VALID_VOICES = {"stella", "tide"}
+
+
+def is_readable(text: str) -> bool:
+    """文本里有没有"能读出来"的字符。
+
+    实测 DeepSeek TTS 对下列输入一律返回 400 "No readable text"：
+        '—'  '...'  '。'  '、、、'  '   '  '\\u200b'  '?!'  '- - -'  '""'  '[]'  '{}'
+    而带数字或字母的都能合成：
+        '1, 2, 3, 4' → 200    'a\\u200b' → 200
+
+    所以判据是"至少有一个字母/数字/汉字"，零宽字符和控制符不算。
+    这个判断放在请求之前，比等 400 再兜底更省一次网络往返，
+    也让上层能干净地走"只显示文本、不播放"的降级路径。
+    """
+    return re.search(r"[0-9A-Za-z\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]", text) is not None
 
 
 class DeepSeekTts:
@@ -51,6 +67,12 @@ class DeepSeekTts:
         if not text:
             return b""
 
+        # 纯标点/空白/零宽字符：TTS 一定 400，提前返回空让上层降级为"只显示文本"。
+        # 返回空串而不是抛异常，是因为这不是错误——文本本身是合法结果
+        # （比如用户只说了个语气词，翻译成 "..."）。
+        if not is_readable(text):
+            return b""
+
         # 调用方可以按需指定音色（协议里的 voice 字段），非法值忽略
         use_voice = voice if voice in VALID_VOICES else self._voice
 
@@ -70,6 +92,14 @@ class DeepSeekTts:
             raise ProviderError(f"deepseek-tts: network error: {e}") from e
 
         if resp.status_code != 200:
+            # 400 "No readable text" 时，把实际送进去的文本原样打出来。
+            # 光看报错猜不出是什么内容被判成不可读——实测纯数字 "1, 2, 3, 4"
+            # 是能合成的，所以必然是别的东西（控制符/零宽字符/纯标点等）。
+            if resp.status_code == 400:
+                raise ProviderError(
+                    f"deepseek-tts: http 400 unreadable text "
+                    f"input={text[:120]!r}"
+                )
             raise ProviderError(
                 f"deepseek-tts: http {resp.status_code}: {resp.text[:200]}"
             )
