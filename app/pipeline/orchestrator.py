@@ -163,6 +163,19 @@ class Pipeline:
                     TtsBeginOut(id=utt_id, rate=self.sample_rate,
                                 bytes=0).model_dump_json()
                 )
+                # 按 20ms 的真实节奏下发，而不是全速灌。
+                #
+                # 为什么必须控速：设备端是"收一帧写一帧 I2S"，
+                # 写一帧要等 DMA 腾出 20ms 的空位。如果服务端几毫秒内
+                # 把整段音频推完，数据会全部堆在 TCP 缓冲里，设备只能
+                # 慢慢消费；这期间 WiFi 的任何短暂抖动都会让 DMA 断供，
+                # 而 auto_clear 会把断供处填成静音 —— 听感就是句子中间顿一下。
+                #
+                # 按真实节奏发，设备端收到的速度正好等于播放速度，
+                # DMA 始终有活儿干，不会出现"饿死"的片段。
+                # 代价：多一个 20ms 的节奏等待，对端到端延迟几乎无影响
+                #（本来播放所需时间就是音频时长）。
+                next_send = time.perf_counter()
                 async for chunk in self.tts.synthesize_stream(
                     translated, tts_lang, voice
                 ):
@@ -173,6 +186,17 @@ class Pipeline:
                         first_chunk = False
                     await send_bin(chunk)
                     sent_bytes += len(chunk)
+
+                    # 这一块对应的播放时长
+                    block_s = (len(chunk) / 2) / self.sample_rate
+                    next_send += block_s
+                    now = time.perf_counter()
+                    if next_send > now:
+                        await asyncio.sleep(next_send - now)
+                    else:
+                        # 落后太多（网络慢或合成本身就慢）：重新对齐时间轴，
+                        # 不要试图"追帧"补发，否则会瞬间灌爆设备缓冲。
+                        next_send = now
             else:
                 pcm_out = await self.tts.synthesize(translated, tts_lang, voice)
                 tm.tts_first_s = time.perf_counter() - t0
