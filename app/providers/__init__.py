@@ -8,6 +8,7 @@ import logging
 
 from ..config import Settings
 from .base import AsrProvider, MtProvider, ProviderError, TtsProvider
+from .chat.base import ChatProvider
 
 log = logging.getLogger(__name__)
 
@@ -82,3 +83,19 @@ def build_all(s: Settings) -> tuple[AsrProvider, MtProvider, TtsProvider]:
     mt = _safe(build_mt, "mt", s.mt_provider)
     tts = _safe(build_tts, "tts", s.tts_provider)
     return asr, mt, tts
+
+
+def build_chat_safe(s: Settings) -> ChatProvider | None:
+    """构建聊天能力（AI 聊天模式用）。
+
+    失败时返回 None 而不是回退到 mock：聊天没有"随便糊一个"的合理替身，
+    宁可让该模式报错，也不要返回假回复误导用户。
+    翻译模式不受影响（它不依赖 chat）。
+    """
+    try:
+        from .chat import build_chat
+        return build_chat(s)
+    except Exception as e:
+        log.warning("chat provider '%s' failed (%s), chat mode disabled",
+                    s.chat_provider, e)
+        return None

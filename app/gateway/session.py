@@ -23,10 +23,11 @@ from ..audio import wavutil
 from ..config import Settings
 from ..pipeline.orchestrator import Pipeline
 from ..providers.base import AsrProvider, MtProvider, TtsProvider
+from ..providers.chat.base import ChatProvider
 from .protocol import (
     BYTES_PER_SAMPLE, SAMPLE_RATE, AbortIn, AsrOut, ErrorCode, ErrOut,
-    HelloIn, HelloOkOut, MtOut, PingIn, ProtocolError, TtsBeginOut, TtsEndOut,
-    UttEndIn, UttStartIn, dump, parse_inbound,
+    HelloIn, HelloOkOut, MtOut, PingIn, ProtocolError, ServiceMode,
+    TtsBeginOut, TtsEndOut, UttEndIn, UttStartIn, dump, parse_inbound,
 )
 
 log = logging.getLogger(__name__)
@@ -40,7 +41,8 @@ class State(str, Enum):
 
 class Session:
     def __init__(self, ws, settings: Settings, asr: AsrProvider,
-                 mt: MtProvider, tts: TtsProvider):
+                 mt: MtProvider, tts: TtsProvider,
+                 chat: ChatProvider | None = None):
         self.ws = ws
         self.settings = settings
         self.sid = f"s-{uuid.uuid4().hex[:8]}"
@@ -48,7 +50,7 @@ class Session:
         self.device = "unknown"
 
         self._pipeline = Pipeline(
-            asr=asr, mt=mt, tts=tts,
+            asr=asr, mt=mt, tts=tts, chat=chat,
             sample_rate=SAMPLE_RATE,
             send_asr_first=settings.send_asr_first,
             tts_stream=settings.tts_stream,
@@ -61,6 +63,8 @@ class Session:
         self._src: str = "auto"
         self._dst: str = "en"
         self._voice: str | None = None
+        # 本轮的服务模式。由 utt_start.mode 决定，默认翻译（兼容老固件）。
+        self._mode: ServiceMode = ServiceMode.TRANSLATE
         self._task: asyncio.Task | None = None
         self._aborted = False
 
@@ -168,7 +172,10 @@ class Session:
         self._src = (m.frm or "auto").lower()
         self._dst = (m.to or "en").lower()
         self._voice = m.voice
+        self._mode = m.mode
         self._aborted = False
+
+        log.info("session %s utt %d mode=%s", self.sid, m.id, m.mode.value)
 
     async def _on_audio(self, data: bytes) -> None:
         if self.state is not State.RECORDING:
@@ -214,6 +221,10 @@ class Session:
                 pcm=pcm, utt_id=utt_id,
                 src=self._src, dst=self._dst, voice=self._voice,
                 send_json=self._send_json, send_bin=self._send_bin,
+                mode=self._mode,
+                # 用本会话 id 作为聊天上下文的分组键：
+                # 同一台设备连续说几句能接上上文，不同设备互不干扰。
+                session_id=self.sid,
             )
             if not self._aborted:
                 log.info("session %s utt %d done %s",

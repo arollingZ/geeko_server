@@ -44,6 +44,14 @@ class Settings(BaseSettings):
     # 只有 stella（女）/ tide（男）两个音色
     deepseek_tts_voice: str = "stella"
 
+    # ---------------- AI 聊天模式（2026-12-13 新增） ----------------
+    # 与翻译共用同一把 DeepSeek Key
+    chat_provider: str = "deepseek"      # deepseek
+    chat_model: str = "deepseek-flash"
+    chat_temperature: float = 0.7        # 比翻译高，聊天需要一点随机性
+    chat_max_tokens: int = 400
+    chat_timeout_s: float = 20.0         # 比翻译宽松，聊天回复更长
+
     # ---------------- 语音合成：Edge TTS ----------------
     tts_voice: str = "zh-CN-XiaoxiaoNeural"
     tts_voice_en: str = "en-US-AriaNeural"

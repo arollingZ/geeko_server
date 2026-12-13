@@ -129,7 +129,8 @@ async def _interact(ws, pcm: bytes, args, t_start: float,
 
     utt_id = int(time.perf_counter() * 1000) % 65535
     await ws.send(json.dumps({
-        "t": "utt_start", "id": utt_id, "from": args.src, "to": args.dst,
+        "t": "utt_start", "id": utt_id, "mode": args.mode,
+        "from": args.src, "to": args.dst,
     }, ensure_ascii=False))
 
     # 按实时速率发送：真实设备是边录边发，服务端的缓冲/超时行为才还原得准
@@ -186,6 +187,8 @@ def main() -> int:
     ap.add_argument("--wav", help="输入 wav 文件")
     ap.add_argument("--synth", action="store_true", help="生成仿真语音")
     ap.add_argument("--seconds", type=float, default=3.0)
+    ap.add_argument("--mode", default="translate", choices=["translate", "chat"],
+                    help="服务模式：translate 翻译 / chat AI 聊天")
     ap.add_argument("--from", dest="src", default="zh", choices=["auto", "zh", "en"])
     ap.add_argument("--to", dest="dst", default="en", choices=["zh", "en"])
     ap.add_argument("--realtime", action="store_true", default=True)

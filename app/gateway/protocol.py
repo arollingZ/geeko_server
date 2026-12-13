@@ -80,9 +80,25 @@ class HelloIn(BaseModel):
     au: AudioSpec = Field(default_factory=AudioSpec)
 
 
+class ServiceMode(str, Enum):
+    """设备端请求的服务类型。
+
+    设备端只负责采集与播放，"要做什么处理"由这个字段决定。
+    新增一个功能模式时：
+      1. 这里加一项
+      2. pipeline 的 handler 注册表里加一行
+    设备端同步在 ws_protocol.h 的 ws_mode_t 加一项即可。
+    """
+
+    TRANSLATE = "translate"   # 语音翻译：识别 -> 翻译 -> 合成
+    CHAT = "chat"             # AI 对话：识别 -> 上下文对话 -> 合成
+
+
 class UttStartIn(BaseModel):
     t: Literal["utt_start"] = MsgType.UTT_START
     id: int = Field(ge=0, le=65535)
+    # 缺省 translate：兼容还没升级的老固件
+    mode: ServiceMode = ServiceMode.TRANSLATE
     frm: str = Field(default="auto", alias="from", max_length=8)   # auto/zh/en
     to: str = Field(default="en", max_length=8)
     voice: Optional[str] = Field(default=None, max_length=32)
